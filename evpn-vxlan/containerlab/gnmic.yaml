@@ -1,0 +1,73 @@
+username: admin
+password: admin
+insecure: true
+encoding: json_ietf
+log: true
+
+api-server:
+  enable-metrics: true
+
+# loader:
+#   type: docker
+#   filters:
+#     - containers:
+#       - label=clab-node-kind: ceos
+#         label=containerlab: lab23
+#       config:
+#         outputs:
+#           - nats-output
+targets:
+  # Add targets configuration here
+  # e.g:
+  172.100.100.8:6030:
+    name: clab-evpn-vxlan-leaf1
+    outputs:
+      - nats-output     
+subscriptions:
+  # Add subscriptions configuration here
+  # e.g:
+  # sub1:
+  #   paths:
+  #     - /interfaces/interface/state/counters
+  #   stream-mode: sample
+  #   sample-interval: 10s
+  oc-lldp:
+    paths:
+      - /lldp/interfaces/interface[name=*]/state
+    mode: STREAM
+    stream-mode: ON_CHANGE
+    #sample-interval: 10s
+  oc-if-state:
+    paths:
+      - /interfaces/interface[name=*]/state/oper-status
+    mode: STREAM
+    stream-mode: ON_CHANGE
+    #sample-interval: 10s
+
+# clustering config
+# clustering:
+#   cluster-name: cluster2
+#   targets-watch-timer: 30s
+#   locker:
+#     type: consul
+#     address: clab-evpn-vxlan-consul-agent:8500
+
+inputs:
+  nats-input:
+    type: nats
+    address: clab-evpn-vxlan-nats:4222
+    subject: telemetry
+    outputs:
+      - output1
+
+outputs:
+  nats-output:
+    type: nats
+    address: clab-evpn-vxlan-nats:4222
+    subject: telemetry
+
+  # output1:
+  #   type: prometheus
+  #   service-registration:
+  #     address: clab-evpn-vxlan-consul-agent:8500
+  #     use-lock: true

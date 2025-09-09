@@ -1,0 +1,280 @@
+name: evpn-vxlan
+
+topology:
+  defaults:
+    kind: ceos
+
+  kinds:
+    ceos:
+      image: ceos64:4.34.2F
+      startup-config: ./templates/ceos.cf.tpl
+      exec:
+        - sleep 10
+        - FastCli -p 15 -c 'security pki key generate rsa 4096 eAPI.key'
+        - FastCli -p 15 -c 'security pki certificate generate self-signed eAPI.crt key eAPI.key generate rsa 4096 validity 30000 parameters common-name eAPI'
+    linux:
+      image: alpine-host
+  nodes:
+    super-spine1:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.2
+      labels:
+        ansible-group: spine
+    super-spine2:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.3
+      labels:
+        ansible-group: spine
+    spine1:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.4
+      labels:
+        ansible-group: spine
+    spine2:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.5
+      labels:
+        ansible-group: spine
+    spine3:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.6
+      labels:
+        ansible-group: spine
+    spine4:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.7
+      labels:
+        ansible-group: spine
+    leaf1:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.8
+      labels:
+        ansible-group: leaf
+    leaf2:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.9
+      labels:
+        ansible-group: leaf
+    leaf3:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.10
+      labels:
+        ansible-group: leaf
+    leaf4:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.11
+      labels:
+        ansible-group: leaf
+    leaf5:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.12
+      labels:
+        ansible-group: leaf
+    leaf6:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.13
+      labels:
+        ansible-group: leaf
+    leaf7:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.14
+      labels:
+        ansible-group: leaf
+    leaf8:
+      kind: ceos
+      mgmt-ipv4: 172.100.100.15
+      labels:
+        ansible-group: leaf
+    host1:
+      kind: linux
+      image: ubuntu:24.04-custom                  # override to real Ubuntu
+
+      mgmt-ipv4: 172.100.100.16
+      labels:
+        ansible-group: ubuntu
+    host2:
+      kind: linux
+      image: ubuntu:24.04-custom
+
+      mgmt-ipv4: 172.100.100.17
+      labels:
+        ansible-group: ubuntu
+    host3:
+      kind: linux
+      image: ubuntu:24.04-custom                  # override to real Ubuntu
+
+      mgmt-ipv4: 172.100.100.18
+      labels:
+        ansible-group: ubuntu
+    host4:
+      kind: linux
+      image: ubuntu:24.04-custom
+      labels:
+        ansible-group: ubuntu
+      mgmt-ipv4: 172.100.100.19
+    gnmic1:
+      kind: linux
+      mgmt-ipv4: 172.100.100.20
+      image: ghcr.io/openconfig/gnmic:latest
+      binds:
+        - ./gnmic.yaml:/app/gnmic-config.yaml:ro
+        - /var/run/docker.sock:/var/run/docker.sock
+      ports:
+        - 7890:7890
+        - 9804:9804
+      env:
+        GNMIC_API: :7890
+        # GNMIC_CLUSTERING_INSTANCE_NAME: clab-lab23-gnmic1
+        # GNMIC_CLUSTERING_SERVICE_ADDRESS: clab-lab23-gnmic1
+        # GNMIC_OUTPUTS_OUTPUT1_LISTEN: clab-lab23-gnmic1:9804
+      cmd: '--config /app/gnmic-config.yaml subscribe -d'
+    
+    gnmic2:
+      kind: linux
+      mgmt-ipv4: 172.100.100.21
+      image: ghcr.io/openconfig/gnmic:latest
+      binds:
+        - ./gnmic.yaml:/app/gnmic-config.yaml:ro
+        - /var/run/docker.sock:/var/run/docker.sock
+      ports:
+        - 7891:7891
+        - 9805:9805
+      env:
+        GNMIC_API: :7891
+        # GNMIC_CLUSTERING_INSTANCE_NAME: clab-lab23-gnmic2
+        # GNMIC_CLUSTERING_SERVICE_ADDRESS: clab-lab23-gnmic2
+        # GNMIC_OUTPUTS_OUTPUT1_LISTEN: clab-lab23-gnmic2:9805
+      cmd: '--config /app/gnmic-config.yaml subscribe'
+
+    gnmic3:
+      kind: linux
+      mgmt-ipv4: 172.100.100.22
+      image: ghcr.io/openconfig/gnmic:latest
+      binds:
+        - ./gnmic.yaml:/app/gnmic-config.yaml:ro
+        - /var/run/docker.sock:/var/run/docker.sock
+      ports:
+        - 7892:7892
+        - 9806:9806
+      env:
+        GNMIC_API: :7892
+        # GNMIC_CLUSTERING_INSTANCE_NAME: clab-lab23-gnmic3
+        # GNMIC_CLUSTERING_SERVICE_ADDRESS: clab-lab23-gnmic3
+        # GNMIC_OUTPUTS_OUTPUT1_LISTEN: clab-lab23-gnmic3:9806
+      cmd: '--config /app/gnmic-config.yaml subscribe'
+
+    consul-agent:
+      kind: linux
+      mgmt-ipv4: 172.100.100.23
+      image: hashicorp/consul:latest
+      ports:
+        - 8500:8500
+        - 8600:8600/udp
+      cmd: 'agent -server -ui -bind=127.0.0.1 -node=server-1 -bootstrap-expect=1 -client=0.0.0.0'
+    
+    prometheus:
+      kind: linux
+      mgmt-ipv4: 172.100.100.24
+      image: prom/prometheus:latest
+      user: 65534:65534
+      ports:
+        - 9090:9090
+      binds:
+        - ./prometheus/:/etc/prometheus/
+      cmd: |
+        --config.file=/etc/prometheus/prometheus.yaml
+        --web.console.libraries=/usr/share/prometheus/console_libraries
+        --web.console.templates=/usr/share/prometheus/consoles
+        --log.level=debug
+
+    nats:
+      kind: linux
+      mgmt-ipv4: 172.100.100.25
+      image: nats:latest
+      ports:
+         - 4222:4222
+
+    grafana:
+      kind: linux
+      mgmt-ipv4: 172.100.100.26
+      image: grafana/grafana:latest
+      binds:
+        - grafana/datasources/datasource.yaml:/etc/grafana/provisioning/datasources/datasource.yaml:ro
+        #- grafana/dashboards/:/var/lib/grafana/dashboards
+      ports:
+        - 3000:3000
+
+  links:
+    # super-spine1 links
+    - endpoints: ["super-spine1:eth1", "spine1:eth1"]
+    - endpoints: ["super-spine1:eth2", "spine2:eth1"]
+    - endpoints: ["super-spine1:eth3", "spine3:eth1"]
+    - endpoints: ["super-spine1:eth4", "spine4:eth1"]
+    # super-spine2 links
+    - endpoints: ["super-spine2:eth1", "spine1:eth2"]
+    - endpoints: ["super-spine2:eth2", "spine2:eth2"]
+    - endpoints: ["super-spine2:eth3", "spine3:eth2"]
+    - endpoints: ["super-spine2:eth4", "spine4:eth2"]
+
+    # spine1 links
+    - endpoints: ["spine1:eth3", "leaf1:eth1"]
+    - endpoints: ["spine1:eth4", "leaf2:eth1"]
+    - endpoints: ["spine1:eth5", "leaf3:eth1"]
+    - endpoints: ["spine1:eth6", "leaf4:eth1"]
+    # spine2 links
+    - endpoints: ["spine2:eth3", "leaf1:eth2"]
+    - endpoints: ["spine2:eth4", "leaf2:eth2"]
+    - endpoints: ["spine2:eth5", "leaf3:eth2"]
+    - endpoints: ["spine2:eth6", "leaf4:eth2"]
+    # spine3 links
+    - endpoints: ["spine3:eth3", "leaf5:eth1"]
+    - endpoints: ["spine3:eth4", "leaf6:eth1"]
+    - endpoints: ["spine3:eth5", "leaf7:eth1"]
+    - endpoints: ["spine3:eth6", "leaf8:eth1"]
+    # spine4 links
+    - endpoints: ["spine4:eth3", "leaf5:eth2"]
+    - endpoints: ["spine4:eth4", "leaf6:eth2"]
+    - endpoints: ["spine4:eth5", "leaf7:eth2"]
+    - endpoints: ["spine4:eth6", "leaf8:eth2"]
+
+    # connect leaf switch 1, 2, 3 and 4 to spine 1 and 2
+    - endpoints: ["leaf1:eth3", "spine1:eth7"]
+    - endpoints: ["leaf2:eth3", "spine2:eth7"]
+    - endpoints: ["leaf3:eth3", "spine3:eth7"]
+    - endpoints: ["leaf4:eth3", "spine4:eth7"]
+    - endpoints: ["leaf1:eth4", "spine1:eth8"]
+    - endpoints: ["leaf2:eth4", "spine2:eth8"]
+    - endpoints: ["leaf3:eth4", "spine3:eth8"]
+    - endpoints: ["leaf4:eth4", "spine4:eth8"]
+
+    # connect leaf switch 5,6,7 and 8 to spine 3 and 4
+    - endpoints: ["leaf5:eth3", "spine3:eth9"]
+    - endpoints: ["leaf6:eth3", "spine4:eth9"]
+    - endpoints: ["leaf7:eth3", "spine3:eth10"]
+    - endpoints: ["leaf8:eth3", "spine4:eth10"]
+    - endpoints: ["leaf5:eth4", "spine3:eth11"]
+    - endpoints: ["leaf6:eth4", "spine4:eth11"]
+    - endpoints: ["leaf7:eth4", "spine3:eth12"]
+    - endpoints: ["leaf8:eth4", "spine4:eth12"]
+
+    # connect host 1 to leaf switch 1 and 2
+    - endpoints: ["host1:eth1", "leaf1:eth5"]
+    - endpoints: ["host1:eth2", "leaf2:eth5"]
+
+    # connect host 2 to leaf switch 1 and 2
+    - endpoints: ["host2:eth1", "leaf1:eth6"]
+    - endpoints: ["host2:eth2", "leaf2:eth6"]
+
+    # connect host 3 to leaf switch 3 and 4
+    - endpoints: ["host3:eth1", "leaf3:eth5"]
+    - endpoints: ["host3:eth2", "leaf4:eth5"]
+
+    # connect host 4 to leaf switch 3 and 4
+    - endpoints: ["host4:eth1", "leaf3:eth6"]
+    - endpoints: ["host4:eth2", "leaf4:eth6"]
+
+
+mgmt:
+  network: evpn_lab                
+  ipv4-subnet: 172.100.100.0/24       
+  ipv6-subnet: 2001:172:100:100::/80
